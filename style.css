@@ -1040,3 +1040,55 @@ html {
 .infos-complementaires:not([hidden]) {
   margin-top: 15px;
 }
+
+/* Informations initiales et complémentaires des produits */
+.infos-initiales .details-produit {
+    margin-top: 14px;
+}
+
+.infos-complementaires[hidden] {
+    display: none !important;
+}
+
+.infos-complementaires:not([hidden]) {
+    margin-top: 12px;
+}
+
+.actions-produit {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.actions-produit.etat-reduit .commande-produit {
+    order: 1;
+}
+
+.actions-produit.etat-reduit .voir-suite-btn {
+    order: 2;
+}
+
+.actions-produit.etat-developpe .voir-suite-btn {
+    order: 1;
+}
+
+.actions-produit.etat-developpe .commande-produit {
+    order: 2;
+}
+
+.actions-produit .commande-produit {
+    display: inline-block;
+    text-align: center;
+}
+
+.actions-produit .voir-suite-btn {
+    align-self: flex-start;
+    margin-top: 0;
+}
+
+/* Préparation du réglage futur du cadrage des photos */
+.produit-photo img,
+.image-detail img {
+    object-position: 50% 50%;
+}
