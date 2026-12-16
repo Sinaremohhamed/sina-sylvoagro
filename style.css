@@ -1092,3 +1092,49 @@ html {
 .image-detail img {
     object-position: 50% 50%;
 }
+
+
+/* Informations produits : styles communs à l'accueil et au catalogue */
+.details-produit {
+    border-top: 1px solid #e5eee3;
+    margin-top: 15px;
+    padding-top: 15px;
+}
+
+.detail-ligne {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 0 0 13px !important;
+    line-height: 1.7 !important;
+    color: #36543a;
+    font-size: 14px;
+}
+
+.detail-ligne:last-child {
+    margin-bottom: 0 !important;
+}
+
+.detail-ligne span:last-child {
+    white-space: pre-line;
+    min-width: 0;
+}
+
+.detail-icone {
+    flex: 0 0 22px;
+    font-size: 19px;
+    line-height: 1.4;
+}
+
+.infos-vide {
+    margin: 0;
+    color: #526452;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.actions-produit .commande-produit {
+    width: 100%;
+    margin-top: 0 !important;
+    box-sizing: border-box;
+}

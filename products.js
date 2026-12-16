@@ -46,6 +46,10 @@ function whatsappLink(product) {
 }
 
 function detailsMarkup(product) {
+  const hasExtraInfo =
+    Boolean(product.category) ||
+    (product.price !== null && product.price !== undefined);
+
   return `
     <div class="infos-initiales">
       <div class="details-produit">
@@ -70,13 +74,16 @@ function detailsMarkup(product) {
 
     <div class="infos-complementaires" hidden>
       <div class="details-produit">
-        ${product.category ? `
-          <div class="detail-ligne">
-            <span class="detail-icone">🏷️</span>
-            <span><strong>Catégorie :</strong> ${safe(product.category)}</span>
-          </div>` : ""}
-
-        ${price(product)}
+        ${hasExtraInfo ? `
+          ${product.category ? `
+            <div class="detail-ligne">
+              <span class="detail-icone">🏷️</span>
+              <span><strong>Catégorie :</strong> ${safe(product.category)}</span>
+            </div>` : ""}
+          ${price(product)}
+        ` : `
+          <p class="infos-vide">Aucune information complémentaire n'a encore été renseignée pour ce produit.</p>
+        `}
       </div>
     </div>
 
@@ -93,7 +100,6 @@ function detailsMarkup(product) {
       </a>
     </div>`;
 }
-
 function homeCard(product) {
   return `
     <article class="carte-produit">
@@ -119,29 +125,30 @@ function catalogueCard(product) {
 }
 
 function setupDetailsToggle(container) {
-  container.addEventListener("click", event => {
-    const button = event.target.closest(".voir-suite-btn");
-    if (!button || !container.contains(button)) return;
+  const cards = container.querySelectorAll(".carte-produit, .carte-detail");
 
-    const card = button.closest(".carte-produit, .carte-detail");
-    if (!card) return;
-
+  cards.forEach(card => {
+    const button = card.querySelector(".voir-suite-btn");
     const panel = card.querySelector(".infos-complementaires");
     const actions = card.querySelector(".actions-produit");
 
-    if (!panel || !actions) return;
+    if (!button || !panel || !actions) return;
 
-    const opening = panel.hidden;
+    button.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
 
-    panel.hidden = !opening;
-    actions.classList.toggle("etat-developpe", opening);
-    actions.classList.toggle("etat-reduit", !opening);
+      const opening = panel.hidden;
 
-    button.setAttribute("aria-expanded", String(opening));
-    button.textContent = opening ? "Voir moins ↑" : "Voir la suite ↓";
+      panel.hidden = !opening;
+      actions.classList.toggle("etat-developpe", opening);
+      actions.classList.toggle("etat-reduit", !opening);
+
+      button.setAttribute("aria-expanded", String(opening));
+      button.textContent = opening ? "Voir moins ↑" : "Voir la suite ↓";
+    });
   });
 }
-
 async function loadProducts() {
   const home = document.querySelector(".produits-accueil");
   const catalogue = document.querySelector(".grille-produits");
