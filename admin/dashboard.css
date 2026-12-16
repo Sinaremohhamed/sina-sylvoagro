@@ -127,3 +127,198 @@ button {
   }
 }
 
+
+/* ===== GESTION DES PRODUITS ===== */
+
+.products-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.primary-btn {
+  background: #07521e;
+  color: white;
+  font-weight: bold;
+}
+
+.secondary-btn {
+  background: #e8eee9;
+  color: #07521e;
+}
+
+.danger-btn {
+  background: #b42318;
+  color: white;
+}
+
+.product-list {
+  display: grid;
+  gap: 14px;
+}
+
+.product-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #e1e9e3;
+  border-radius: 10px;
+}
+
+.product-item img {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f2f6f3;
+}
+
+.product-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.product-info h4 {
+  color: #07521e;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+
+.product-info p {
+  font-size: 13px;
+  color: #666;
+}
+
+.status {
+  display: inline-block;
+  color: #087443;
+  background: #e5f5eb;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.status.off {
+  color: #a33b25;
+  background: #fcebe7;
+}
+
+.product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Formulaire */
+
+#product-form {
+  display: grid;
+  gap: 15px;
+  margin-top: 20px;
+  padding: 18px;
+  background: #f8faf8;
+  border: 1px solid #e1e9e3;
+  border-radius: 12px;
+}
+
+#product-form label {
+  display: grid;
+  gap: 7px;
+  color: #244b30;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+#product-form input:not([type="checkbox"]),
+#product-form input[type="file"],
+#product-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccd9ce;
+  border-radius: 7px;
+  background: white;
+  color: #222;
+  font: inherit;
+  font-weight: normal;
+}
+
+#product-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+#product-form input:focus,
+#product-form textarea:focus {
+  outline: 2px solid #8bbd96;
+  border-color: #07521e;
+}
+
+#product-form .check-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#product-form .check-line input {
+  width: 19px;
+  height: 19px;
+  accent-color: #07521e;
+}
+
+.image-preview {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: 9px;
+  background: #edf2ee;
+}
+
+#product-form button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.notice {
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: #e5f5eb;
+  color: #07521e;
+}
+
+.notice.error {
+  background: #fcebe7;
+  color: #a42318;
+}
+
+@media (max-width: 600px) {
+  .content {
+    padding: 14px;
+  }
+
+  .product-item {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .product-item img {
+    width: 64px;
+    height: 64px;
+  }
+
+  .product-actions button {
+    flex: 1;
+  }
+
+  #product-form {
+    padding: 13px;
+  }
+}
