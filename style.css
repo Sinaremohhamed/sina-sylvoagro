@@ -534,7 +534,8 @@ html {
 }
 
 .photo-equipe {
-    min-height: 260px;
+    height: 260px;
+    min-height: 0;
     position: relative;
     overflow: hidden;
     border-radius: 18px;
@@ -543,11 +544,12 @@ html {
 }
 
 .photo-equipe img {
+    display: block;
     position: relative;
     z-index: 2;
     width: 100%;
     height: 100%;
-    min-height: 260px;
+    min-height: 0;
     object-fit: cover;
 }
 
@@ -971,11 +973,13 @@ html {
     }
 
     .photo-equipe {
-        min-height: 210px;
+        height: 210px;
+        min-height: 0;
     }
 
     .photo-equipe img {
-        min-height: 210px;
+        height: 100%;
+        min-height: 0;
     }
 
     .texte-presentation h2 {
