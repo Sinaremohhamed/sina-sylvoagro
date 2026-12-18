@@ -30,36 +30,72 @@ function showNotice(message, error = false) {
   content.prepend(notice);
 }
 
+async function logAdminAction(action, details = {}) {
+  if (!currentUser) return false;
+
+  try {
+    const { error } = await supabase.functions.invoke(
+      "log-admin-action",
+      { body: { action, details } }
+    );
+
+    if (error) {
+      console.error("Échec du journal d'audit :", error);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Exception du journal d'audit :", error);
+    return false;
+  }
+}
+
 async function checkAdmin() {
   content.textContent = "Vérification de ton accès...";
 
-  const { data, error } = await supabase.auth.getSession();
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
 
-  if (error || !data.session) {
-    window.location.href = "./index.html";
-    return;
-  }
+    if (sessionError || !sessionData.session) {
+      throw new Error("Session absente ou invalide.");
+    }
 
-  currentUser = data.session.user;
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
 
-  const { data: admin, error: adminError } = await supabase
-    .from("admin_users")
-    .select("user_id")
-    .eq("user_id", currentUser.id)
-    .maybeSingle();
+    if (
+      userError ||
+      !userData.user ||
+      userData.user.id !== sessionData.session.user.id
+    ) {
+      throw new Error("Identité impossible à vérifier.");
+    }
 
-  if (adminError || !admin) {
+    currentUser = userData.user;
+
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", currentUser.id)
+      .maybeSingle();
+
+    if (adminError || !admin) {
+      throw new Error("Compte administrateur non autorisé.");
+    }
+
+    content.innerHTML = `
+      <h3>Bienvenue dans ton administration !</h3>
+      <p>Ton accès administrateur est confirmé.</p>
+    `;
+
+    await loadStatistics();
+
+  } catch (error) {
     await supabase.auth.signOut();
-    window.location.href = "./index.html";
-    return;
+    window.location.replace("./index.html");
   }
-
-  content.innerHTML = `
-    <h3>Bienvenue dans ton administration !</h3>
-    <p>Ton accès administrateur est confirmé.</p>
-  `;
-
-  await loadStatistics();
 }
 
 async function loadStatistics() {
@@ -223,11 +259,36 @@ function renderProductForm(product = null) {
         <input name="image" id="product-image" type="file" accept="image/*">
       </label>
 
-      ${product?.image_url ? `
+      <div class="image-preview-frame" id="image-preview-frame"
+        ${product?.image_url ? "" : "hidden"}>
         <img class="image-preview" id="image-preview"
-          src="${escapeHTML(product.image_url)}" alt="Photo actuelle">
-        <p>Choisis une nouvelle photo uniquement si tu souhaites la remplacer.</p>
-      ` : `<img class="image-preview" id="image-preview" hidden alt="Aperçu">`}
+          src="${escapeHTML(product?.image_url || "")}" alt="Aperçu de la photo">
+      </div>
+      <p class="crop-help">Ajuste la partie de la photo visible sur le site.</p>
+
+      <div class="crop-controls">
+        <label>
+          Position horizontale :
+          <output id="crop-x-value">${product?.image_position_x ?? 50}%</output>
+          <input type="range" name="image_position_x" id="crop-x"
+            min="0" max="100" step="1"
+            value="${product?.image_position_x ?? 50}">
+        </label>
+        <label>
+          Position verticale :
+          <output id="crop-y-value">${product?.image_position_y ?? 50}%</output>
+          <input type="range" name="image_position_y" id="crop-y"
+            min="0" max="100" step="1"
+            value="${product?.image_position_y ?? 50}">
+        </label>
+        <label>
+          Zoom :
+          <output id="crop-zoom-value">${product?.image_zoom ?? 1}×</output>
+          <input type="range" name="image_zoom" id="crop-zoom"
+            min="1" max="3" step="0.05"
+            value="${product?.image_zoom ?? 1}">
+        </label>
+      </div>
 
       <label class="check-line">
         <input name="is_active" type="checkbox"
@@ -245,6 +306,28 @@ function renderProductForm(product = null) {
   const form = document.getElementById("product-form");
   const imageInput = document.getElementById("product-image");
   const preview = document.getElementById("image-preview");
+  const previewFrame = document.getElementById("image-preview-frame");
+  const cropX = document.getElementById("crop-x");
+  const cropY = document.getElementById("crop-y");
+  const cropZoom = document.getElementById("crop-zoom");
+
+  function updateCropPreview() {
+    const x = Number(cropX.value);
+    const y = Number(cropY.value);
+    const zoom = Number(cropZoom.value);
+
+    preview.style.objectPosition = `${x}% ${y}%`;
+    preview.style.transform = `scale(${zoom})`;
+    document.getElementById("crop-x-value").textContent = `${x}%`;
+    document.getElementById("crop-y-value").textContent = `${y}%`;
+    document.getElementById("crop-zoom-value").textContent = `${zoom.toFixed(2)}×`;
+  }
+
+  [cropX, cropY, cropZoom].forEach(input => {
+    input.addEventListener("input", updateCropPreview);
+  });
+
+  updateCropPreview();
 
   imageInput.addEventListener("change", () => {
     const file = imageInput.files[0];
@@ -257,7 +340,8 @@ function renderProductForm(product = null) {
     }
 
     preview.src = URL.createObjectURL(file);
-    preview.hidden = false;
+    previewFrame.hidden = false;
+    updateCropPreview();
   });
 
   document.getElementById("cancel-form").addEventListener("click", () => {
@@ -325,6 +409,9 @@ async function saveProduct(form, oldProduct) {
       whatsapp_message: String(values.get("whatsapp_message") || "").trim(),
       sort_order: Number(values.get("sort_order") || 0),
       image_url: imageUrl,
+      image_position_x: Number(values.get("image_position_x") ?? 50),
+      image_position_y: Number(values.get("image_position_y") ?? 50),
+      image_zoom: Number(values.get("image_zoom") ?? 1),
       is_active: values.get("is_active") === "on",
       updated_at: new Date().toISOString()
     };
@@ -348,8 +435,26 @@ async function saveProduct(form, oldProduct) {
       if (error) throw error;
     }
 
+    const auditSaved = await logAdminAction(
+      oldProduct ? "product.updated" : "product.created",
+      {
+        product_id: oldProduct?.id || null,
+        product_name: name
+      }
+    );
+
     await loadProducts();
-    showNotice(oldProduct ? "Produit modifié avec succès." : "Produit ajouté avec succès.");
+
+    const successMessage = oldProduct
+      ? "Produit modifié avec succès."
+      : "Produit ajouté avec succès.";
+
+    showNotice(
+      auditSaved
+        ? successMessage
+        : successMessage + " Attention : l'action n'a pas pu être inscrite dans le journal.",
+      !auditSaved
+    );
   } catch (error) {
     showNotice(error.message || "Une erreur est survenue.", true);
     submitButton.disabled = false;
@@ -374,8 +479,21 @@ async function toggleProduct(id) {
     return;
   }
 
+  const auditSaved = await logAdminAction(
+    product.is_active ? "product.deactivated" : "product.activated",
+    {
+      product_id: product.id,
+      product_name: product.name
+    }
+  );
+
   await loadProducts();
-  showNotice("Statut du produit mis à jour.");
+  showNotice(
+    auditSaved
+      ? "Statut du produit mis à jour."
+      : "Statut mis à jour, mais l'action n'a pas pu être inscrite dans le journal.",
+    !auditSaved
+  );
 }
 
 async function deleteProduct(id) {
@@ -396,8 +514,85 @@ async function deleteProduct(id) {
     return;
   }
 
+  const auditSaved = await logAdminAction("product.deleted", {
+    product_id: product.id,
+    product_name: product.name
+  });
+
   await loadProducts();
-  showNotice("Produit supprimé.");
+  showNotice(
+    auditSaved
+      ? "Produit supprimé."
+      : "Produit supprimé, mais l'action n'a pas pu être inscrite dans le journal.",
+    !auditSaved
+  );
+}
+
+
+async function loadAuditHistory() {
+  content.innerHTML = `
+    <h3>Historique des actions</h3>
+    <p>Chargement de l'historique...</p>
+  `;
+
+  const { data, error } = await supabase
+    .from("audit_logs")
+    .select("id, admin_id, action, details, ip_address, country, region, city, created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    console.error("Erreur historique :", error);
+    content.innerHTML = `
+      <h3>Historique des actions</h3>
+      <p class="notice error">Impossible de charger l'historique. Vérifie les autorisations et les colonnes de la table.</p>
+      <button id="reload-history">Réessayer</button>
+    `;
+    document.getElementById("reload-history").addEventListener("click", loadAuditHistory);
+    return;
+  }
+
+  const labels = {
+    "product.created": "Produit créé",
+    "product.updated": "Produit modifié",
+    "product.activated": "Produit activé",
+    "product.deactivated": "Produit désactivé",
+    "product.deleted": "Produit supprimé"
+  };
+
+  const rows = (data || []).map(item => {
+    const date = new Date(item.created_at).toLocaleString("fr-FR");
+    const details = item.details || {};
+    const location = [item.city, item.region, item.country]
+      .filter(Boolean).join(", ");
+
+    return `
+      <article class="audit-item">
+        <h4>${escapeHTML(labels[item.action] || item.action)}</h4>
+        <p><strong>Date :</strong> ${escapeHTML(date)}</p>
+        <p><strong>Produit :</strong> ${escapeHTML(details.product_name || "Non précisé")}</p>
+        <p><strong>Administrateur :</strong> ${escapeHTML(item.admin_id || "Non précisé")}</p>
+        <p><strong>Adresse IP :</strong> ${escapeHTML(item.ip_address || "Non disponible")}</p>
+        <p><strong>Localisation :</strong> ${escapeHTML(location || "Non disponible")}</p>
+        <p><strong>Appareil :</strong> ${escapeHTML(details.device_type || "Non disponible")}</p>
+        <p><strong>Système :</strong> ${escapeHTML(details.operating_system || "Non disponible")}</p>
+        <p><strong>Navigateur :</strong> ${escapeHTML(details.browser || "Non disponible")}</p>
+      </article>
+    `;
+  }).join("");
+
+  content.innerHTML = `
+    <div class="audit-heading">
+      <div>
+        <h3>Historique des actions</h3>
+        <p>${(data || []).length} action(s) affichée(s)</p>
+      </div>
+      <button id="reload-history">Actualiser</button>
+    </div>
+    ${rows || '<p>Aucune action enregistrée pour le moment.</p>'}
+  `;
+
+  document.getElementById("reload-history").addEventListener("click", loadAuditHistory);
 }
 
 document.getElementById("logout").addEventListener("click", async () => {
@@ -411,6 +606,11 @@ document.querySelectorAll("[data-section]").forEach(button => {
 
     if (section === "products") {
       await loadProducts();
+      return;
+    }
+
+    if (section === "history") {
+      await loadAuditHistory();
       return;
     }
 

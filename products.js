@@ -15,15 +15,20 @@ function safe(value = "") {
   })[c]);
 }
 
-function photo(url, name, className) {
+function photo(url, name, className, product = {}) {
   if (!url) {
     return `<div class="${className}">
       <span>Photo de ${safe(name)} à ajouter</span>
     </div>`;
   }
 
+  const x = Math.min(100, Math.max(0, Number(product.image_position_x ?? 50)));
+  const y = Math.min(100, Math.max(0, Number(product.image_position_y ?? 50)));
+  const zoom = Math.min(3, Math.max(1, Number(product.image_zoom ?? 1)));
+
   return `<div class="${className}">
     <img src="${safe(url)}" alt="${safe(name)}"
+      style="object-position:${x}% ${y}%;transform:scale(${zoom});transform-origin:center"
       onerror="this.style.display='none'">
   </div>`;
 }
@@ -103,7 +108,7 @@ function detailsMarkup(product) {
 function homeCard(product) {
   return `
     <article class="carte-produit">
-      ${photo(product.image_url, product.name, "produit-photo")}
+      ${photo(product.image_url, product.name, "produit-photo", product)}
       <div class="produit-infos">
         <h3>${safe(product.name)}</h3>
         <p>${safe(product.description || "")}</p>
@@ -115,7 +120,7 @@ function homeCard(product) {
 function catalogueCard(product) {
   return `
     <article class="carte-detail">
-      ${photo(product.image_url, product.name, "image-detail")}
+      ${photo(product.image_url, product.name, "image-detail", product)}
       <div class="contenu-detail">
         <h2>${safe(product.name).toUpperCase()}</h2>
         <p>${safe(product.description || "")}</p>

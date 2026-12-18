@@ -271,14 +271,50 @@ button {
   accent-color: #07521e;
 }
 
+.image-preview-frame {
+  width: 100%;
+  max-width: 360px;
+  height: 210px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #edf2ee;
+}
+
 .image-preview {
   display: block;
   width: 100%;
-  max-width: 240px;
-  max-height: 200px;
-  object-fit: contain;
-  border-radius: 9px;
-  background: #edf2ee;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center;
+}
+
+.crop-help {
+  color: #526452;
+  font-size: 13px;
+  margin: 8px 0;
+}
+
+.crop-controls {
+  display: grid;
+  gap: 14px;
+  max-width: 420px;
+  margin: 12px 0 20px;
+}
+
+.crop-controls label {
+  display: grid;
+  gap: 6px;
+  font-weight: bold;
+}
+
+.crop-controls output {
+  color: #07521e;
+  font-weight: normal;
+}
+
+.crop-controls input[type="range"] {
+  width: 100%;
+  accent-color: #07521e;
 }
 
 #product-form button:disabled {
@@ -320,5 +356,53 @@ button {
 
   #product-form {
     padding: 13px;
+  }
+}
+
+
+/* Historique des actions */
+.audit-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.audit-item {
+  padding: 16px;
+  margin-bottom: 14px;
+  background: #f7faf7;
+  border: 1px solid #dce8df;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.audit-item h4 {
+  color: #07521e;
+  margin: 0 0 12px;
+}
+
+.audit-item p {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+
+.audit-heading button {
+  padding: 10px 14px;
+  background: #07521e;
+  color: white;
+  border: 0;
+  border-radius: 7px;
+}
+
+@media (max-width: 600px) {
+  .audit-heading {
+    align-items: stretch;
+  }
+
+  .audit-heading button {
+    width: 100%;
   }
 }
