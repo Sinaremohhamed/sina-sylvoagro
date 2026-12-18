@@ -51,6 +51,184 @@ async function logAdminAction(action, details = {}) {
   }
 }
 
+
+async function loadHomepagePhotoSettings() {
+  content.innerHTML = `
+    <h3>Photo de la page d'accueil</h3>
+    <p>Choisis la photo qui apparaîtra dans la présentation de SINA SYLVOAGRO.</p>
+    <p>Tu pourras régler son cadrage avant de l'enregistrer.</p>
+    <p>Chargement des paramètres...</p>
+  `;
+
+  const { data, error } = await supabase
+    .from("site_settings")
+    .select("setting_value")
+    .eq("setting_key", "homepage_photo")
+    .maybeSingle();
+
+  if (error) {
+    showNotice("Impossible de charger les paramètres : " + error.message, true);
+    return;
+  }
+
+  const saved = data?.setting_value || {};
+  const currentUrl = typeof saved.url === "string" ? saved.url : "";
+  const positionX = Number(saved.position_x ?? 50);
+  const positionY = Number(saved.position_y ?? 50);
+  const zoom = Number(saved.zoom ?? 1);
+
+  content.innerHTML = `
+    <h3>Photo de la page d'accueil</h3>
+    <p>Sélectionne une photo depuis ton téléphone. Formats acceptés : JPG, PNG et WebP. Taille maximale : 5 Mo.</p>
+
+    <form id="homepage-photo-form">
+      <label for="homepage-photo-file">Choisir une photo</label>
+      <input id="homepage-photo-file" type="file" accept="image/jpeg,image/png,image/webp">
+
+      <div class="homepage-photo-preview-frame">
+        <img id="homepage-photo-preview" alt="Aperçu de la photo d'accueil" ${currentUrl ? `src="${escapeHTML(currentUrl)}"` : "hidden"}>
+        <p id="homepage-photo-empty" ${currentUrl ? "hidden" : ""}>Aucune photo enregistrée.</p>
+      </div>
+
+      <div class="crop-controls">
+        <label for="homepage-photo-x">Position horizontale : <output id="homepage-photo-x-value">${positionX}%</output></label>
+        <input id="homepage-photo-x" type="range" min="0" max="100" value="${positionX}">
+
+        <label for="homepage-photo-y">Position verticale : <output id="homepage-photo-y-value">${positionY}%</output></label>
+        <input id="homepage-photo-y" type="range" min="0" max="100" value="${positionY}">
+
+        <label for="homepage-photo-zoom">Zoom : <output id="homepage-photo-zoom-value">${zoom.toFixed(2)}×</output></label>
+        <input id="homepage-photo-zoom" type="range" min="1" max="3" step="0.05" value="${zoom}">
+      </div>
+
+      <button type="submit" id="homepage-photo-save">Enregistrer la photo</button>
+    </form>
+  `;
+
+  const form = document.getElementById("homepage-photo-form");
+  const fileInput = document.getElementById("homepage-photo-file");
+  const preview = document.getElementById("homepage-photo-preview");
+  const empty = document.getElementById("homepage-photo-empty");
+  const cropX = document.getElementById("homepage-photo-x");
+  const cropY = document.getElementById("homepage-photo-y");
+  const cropZoom = document.getElementById("homepage-photo-zoom");
+
+  function updatePreview() {
+    const x = Number(cropX.value);
+    const y = Number(cropY.value);
+    const z = Number(cropZoom.value);
+
+    preview.style.objectPosition = `${x}% ${y}%`;
+    preview.style.transform = `scale(${z})`;
+
+    document.getElementById("homepage-photo-x-value").textContent = `${x}%`;
+    document.getElementById("homepage-photo-y-value").textContent = `${y}%`;
+    document.getElementById("homepage-photo-zoom-value").textContent = `${z.toFixed(2)}×`;
+  }
+
+  [cropX, cropY, cropZoom].forEach(input => {
+    input.addEventListener("input", updatePreview);
+  });
+
+  updatePreview();
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      showNotice("Format refusé. Choisis une image JPG, PNG ou WebP.", true);
+      fileInput.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      showNotice("La photo dépasse la limite de 5 Mo.", true);
+      fileInput.value = "";
+      return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    empty.hidden = true;
+    updatePreview();
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const saveButton = document.getElementById("homepage-photo-save");
+    const file = fileInput.files[0];
+    let imageUrl = currentUrl;
+
+    saveButton.disabled = true;
+    saveButton.textContent = "Enregistrement...";
+
+    try {
+      if (file) {
+        const extension = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp"
+        }[file.type];
+
+        const filePath = `homepage/${crypto.randomUUID()}.${extension}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("product-images")
+          .upload(filePath, file, {
+            cacheControl: "3600",
+            contentType: file.type,
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data: publicData } = supabase.storage
+          .from("product-images")
+          .getPublicUrl(filePath);
+
+        imageUrl = publicData.publicUrl;
+      }
+
+      if (!imageUrl) {
+        throw new Error("Choisis d'abord une photo.");
+      }
+
+      const settingValue = {
+        url: imageUrl,
+        position_x: Number(cropX.value),
+        position_y: Number(cropY.value),
+        zoom: Number(cropZoom.value)
+      };
+
+      const { error: saveError } = await supabase
+        .from("site_settings")
+        .upsert({
+          setting_key: "homepage_photo",
+          setting_value: settingValue,
+          is_public: true,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "setting_key" });
+
+      if (saveError) throw saveError;
+
+      await logAdminAction("homepage_photo_updated", {
+        position_x: settingValue.position_x,
+        position_y: settingValue.position_y,
+        zoom: settingValue.zoom
+      });
+
+      await loadHomepagePhotoSettings();
+      showNotice("Photo de la page d'accueil enregistrée avec succès.");
+    } catch (error) {
+      showNotice("Erreur lors de l'enregistrement : " + error.message, true);
+      saveButton.disabled = false;
+      saveButton.textContent = "Enregistrer la photo";
+    }
+  });
+}
+
 async function checkAdmin() {
   content.textContent = "Vérification de ton accès...";
 
@@ -611,6 +789,11 @@ document.querySelectorAll("[data-section]").forEach(button => {
 
     if (section === "history") {
       await loadAuditHistory();
+      return;
+    }
+
+    if (section === "settings") {
+      await loadHomepagePhotoSettings();
       return;
     }
 
